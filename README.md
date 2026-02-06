@@ -1,0 +1,1 @@
+# swagger-nest-node-mongo-aws
