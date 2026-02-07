@@ -1,0 +1,275 @@
+{
+  "info": {
+    "_postman_id": "swagger-nest-api-collection",
+    "name": "Swagger Nest Node Mongo AWS APIs",
+    "description": "Full API collection for NestJS app with Auth (JWT), Users (admin/supervisor/user roles), and Products.\n\n**Setup:**\n1. Set `baseUrl` (default: http://localhost:3000).\n2. Run **Auth → Login (Admin)** or **Login (User)** to get a token; it is saved automatically to `access_token`.\n3. All requests in Users and Products use `{{access_token}}` in the Authorization header.\n\n**Roles:**\n- **Admin:** Full access (create/read/update/delete users & products).\n- **Supervisor:** View all users, edit non-admin users; products read-only.\n- **User:** Own profile only (view/update); products read-only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "access_token", "value": "" },
+    { "key": "userId", "value": "1" },
+    { "key": "productId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication: signup, login, forgot/reset password. No JWT required.",
+      "item": [
+        {
+          "name": "Signup",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"userName\": \"johndoe\",\n  \"email\": \"john@example.com\",\n  \"password\": \"password123\",\n  \"confirmPassword\": \"password123\",\n  \"phone\": \"+1234567890\",\n  \"gender\": \"male\",\n  \"dob\": \"1990-01-15\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/signup",
+            "description": "Register a new user. Role is always `user`. Returns user (no password) and `access_token`."
+          }
+        },
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.access_token) {",
+                  "    pm.collectionVariables.set('access_token', res.access_token);",
+                  "    pm.environment.set('access_token', res.access_token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Login as default admin. Saves `access_token` to collection variables for use in other requests."
+          }
+        },
+        {
+          "name": "Login (User)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.access_token) {",
+                  "    pm.collectionVariables.set('access_token', res.access_token);",
+                  "    try { pm.environment.set('access_token', res.access_token); } catch (e) {}",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Login as regular user (use email/password from Signup). Saves token to `access_token`."
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "description": "Request password reset. In this app reset token is stored in-memory; use Reset Password with that token."
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"<reset_token_from_forgot_password_flow>\",\n  \"newPassword\": \"newPassword123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/reset-password",
+            "description": "Reset password using token received from forgot-password flow (token is in-memory in this app)."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": "Log out current session. Requires JWT. Marks the session as logged_out and sets logoutAt."
+          }
+        },
+        {
+          "name": "Get My Sessions",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/sessions",
+            "description": "List current user's sessions (login/logout times and status). Requires JWT."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "User CRUD. Requires JWT (Bearer token). Admin: full access. Supervisor: list + edit non-admin. User: own profile only.",
+      "item": [
+        {
+          "name": "Create User (Admin only)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Smith\",\n  \"userName\": \"janesmith\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"password123\",\n  \"role\": \"user\",\n  \"phone\": \"+1987654321\",\n  \"gender\": \"female\",\n  \"dob\": \"1995-05-20\"\n}"
+            },
+            "url": "{{baseUrl}}/users",
+            "description": "Create a new user. Only **admin**. Optional: `role` = `admin` | `supervisor` | `user` (default `user`)."
+          }
+        },
+        {
+          "name": "Get All Users",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users",
+            "description": "List all users. **Admin** and **Supervisor** only."
+          }
+        },
+        {
+          "name": "Get My Profile",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/profile",
+            "description": "Get current user's profile. Any authenticated user."
+          }
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "description": "Get user by id. Admin/Supervisor: any user. User: only own id."
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Smith Updated\",\n  \"phone\": \"+1111111111\"\n}"
+            },
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "description": "Update user. Admin: any user. Supervisor: non-admin only. User: own profile only (role cannot be changed)."
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "description": "Delete user by id. **Admin** only."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "description": "Product CRUD. Requires JWT. Admin: full CRUD. Supervisor/User: read-only.",
+      "item": [
+        {
+          "name": "Create Product",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sample Product\",\n  \"description\": \"Product description\",\n  \"price\": 29.99\n}"
+            },
+            "url": "{{baseUrl}}/products",
+            "description": "Create product. **Admin** only. Persisted in MongoDB."
+          }
+        },
+        {
+          "name": "Get All Products",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products",
+            "description": "List all products. Any authenticated user."
+          }
+        },
+        {
+          "name": "Get Product by ID",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "description": "Get product by id. Any authenticated user."
+          }
+        },
+        {
+          "name": "Update Product",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Product\",\n  \"description\": \"Updated description\",\n  \"price\": 39.99\n}"
+            },
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "description": "Update product. **Admin** only."
+          }
+        },
+        {
+          "name": "Delete Product",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}" }] },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "description": "Delete product. **Admin** only."
+          }
+        }
+      ]
+    }
+  ]
+}
